@@ -174,14 +174,15 @@ namespace AcManager.Avalonia.Views {
             var change = new Button { Content = "Change…" };
             var stored = ValuesStorage.Get<string>(AcRootDirectory.Key);
             var reset = new Button { Content = "Use detected",
-                IsVisible = stored != null && !string.Equals(stored.TrimEnd('/'), ProtonEnvironment.Instance.AcRoot?.TrimEnd('/')) };
+                IsVisible = stored != null && !string.Equals(stored.TrimEnd('/'), ProtonEnvironment.Instance.DetectedAcRoot?.TrimEnd('/')) };
             change.Click += async (s, e) => {
                 var top = TopLevel.GetTopLevel(change);
                 if (top == null) return;
                 var result = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Assetto Corsa folder" });
-                var folder = result.FirstOrDefault()?.TryGetLocalPath();
-                if (folder == null) return;
-                if (!AcRootDirectory.CheckDirectory(folder, true, out var reason)) {
+                var picked = result.FirstOrDefault()?.TryGetLocalPath();
+                if (picked == null) return;
+                var folder = LinuxBootstrap.ResolveAcFolder(picked, out var reason);
+                if (folder == null) {
                     MainWindow.Instance?.Notify("Not an Assetto Corsa folder", reason, global::Avalonia.Controls.Notifications.NotificationType.Warning);
                     return;
                 }
@@ -191,7 +192,7 @@ namespace AcManager.Avalonia.Views {
             };
             reset.Click += (s, e) => {
                 ValuesStorage.Remove(AcRootDirectory.Key);
-                path.Text = (ProtonEnvironment.Instance.AcRoot ?? "not found") + "  (restart to apply)";
+                path.Text = (ProtonEnvironment.Instance.DetectedAcRoot ?? "not found") + "  (restart to apply)";
                 reset.IsVisible = false;
             };
             return new StackPanel { Spacing = 8, Children = { path, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { change, reset } } } };

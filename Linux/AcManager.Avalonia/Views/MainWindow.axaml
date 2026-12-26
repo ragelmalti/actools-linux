@@ -106,6 +106,10 @@
       <TextBlock Text="content manager" FontSize="32" FontWeight="Light" HorizontalAlignment="Center" />
       <ProgressBar x:Name="LoadingProgress" IsIndeterminate="True" />
       <TextBlock x:Name="LoadingText" Classes="dim" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+      <StackPanel x:Name="AcFolderButtons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" IsVisible="False">
+        <Button x:Name="AcFolderChoose" Content="Choose folder…" />
+        <Button x:Name="AcFolderRetry" Content="Look again" ToolTip.Tip="After installing Assetto Corsa in Steam" />
+      </StackPanel>
     </StackPanel>
 
     <!-- CM’s WaitingDialog: long operations with progress and cancel -->

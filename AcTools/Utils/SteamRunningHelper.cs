@@ -21,8 +21,14 @@ namespace AcTools.Utils {
         private static void TryToRunSteam(string steamDirectory, bool launchAc) {
             try {
 #if LINUX
-                Process.Start("steam", launchAc ?
-                        $"-silent -applaunch {CommonAcConsts.AppId.ToInvariantString()}" : "-silent");
+                var command = AcTools.Platform.ProtonEnvironment.Instance.SteamCommand;
+                var arguments = new System.Collections.Generic.List<string>(command);
+                arguments.RemoveAt(0);
+                arguments.Add("-silent");
+                if (launchAc) arguments.AddRange(new[] { "-applaunch", CommonAcConsts.AppId.ToInvariantString() });
+                Process.Start(command[0], arguments);
+                // Steam from Flatpak or Snap takes longer to appear.
+                for (var i = 0; i < 100 && Process.GetProcessesByName("steam").Length == 0; i++) Thread.Sleep(200);
 #else
                 Process.Start(Path.Combine(steamDirectory, "Steam.exe"), launchAc ?
                         $"-silent -applaunch {CommonAcConsts.AppId.ToInvariantString()}" : "-silent");

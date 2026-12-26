@@ -43,11 +43,45 @@ namespace AcManager.Avalonia {
             base.OnFrameworkInitializationCompleted();
         }
 
+        private static System.Runtime.InteropServices.PosixSignalRegistration[] _signals;
+
+        /// <summary>
+        /// Settings are written a few seconds after a change; what’s left is saved when the app closes, or is told to by the
+        /// system (logging out, shutting down): .NET doesn’t raise ProcessExit for signals.
+        /// </summary>
+        private static void SaveOnExit() {
+            void Save() {
+                Storage.SaveBeforeExit();
+                AcManager.Tools.Data.KunosCareerProgress.SaveBeforeExit();
+                AcManager.Tools.Data.UserChampionshipsProgress.SaveBeforeExit();
+                Logging.Flush();
+            }
+
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => Save();
+            _signals = new[] {
+                System.Runtime.InteropServices.PosixSignal.SIGTERM, System.Runtime.InteropServices.PosixSignal.SIGINT,
+                System.Runtime.InteropServices.PosixSignal.SIGHUP
+            }.Select(x => System.Runtime.InteropServices.PosixSignalRegistration.Create(x, c => Save())).ToArray(); // then it ends as usual
+        }
+
         private static async Task LoadAsync(MainWindow window) {
             try {
                 window.SetLoading("Starting…");
                 await Task.Yield();
-                LinuxBootstrap.Initialize(LinuxBootstrap.DefaultDataDirectory, true);
+                LinuxBootstrap.InitializeStorage(LinuxBootstrap.DefaultDataDirectory, true);
+                SaveOnExit();
+                while (!LinuxBootstrap.LocateAc()) {
+                    var forced = Environment.GetEnvironmentVariable("ACTOOLS_AC_ROOT");
+                    if (!string.IsNullOrEmpty(forced)) {
+                        AcRootDirectory.CheckDirectory(forced, false, out var reason);
+                        window.SetLoading($"ACTOOLS_AC_ROOT is set to “{forced}”, which isn’t an Assetto Corsa folder: {reason}");
+                        return;
+                    }
+                    await window.AskForAcFolderAsync();
+                }
+                window.SetLoading("Starting…");
+                await Task.Yield();
+                LinuxBootstrap.InitializeContent(true);
                 ProtonSettings.Instance.Apply(); // Proton build and launch variables picked in settings.
                 Platform.Appearance.Instance.ApplyAll(); // Theme, accent colour (settings → appearance).
                 window.ApplyAppearance(); // Interface scale, background image.

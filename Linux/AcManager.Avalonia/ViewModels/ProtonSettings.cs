@@ -10,7 +10,7 @@ namespace AcManager.Avalonia.ViewModels {
         private const string KeyBuild = "Linux.Proton.Build";
         private const string KeyEnvironment = "Linux.Proton.Environment";
         private const string KeyLog = "Linux.Proton.Log";
-        public const string Automatic = "Automatic (Steam’s choice for AC, else Proton-GE)";
+        public const string Automatic = "Automatic (Steam’s choice for AC)";
 
         public static ProtonSettings Instance { get; } = new ProtonSettings();
 

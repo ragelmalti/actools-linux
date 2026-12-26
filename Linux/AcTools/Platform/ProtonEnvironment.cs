@@ -27,6 +27,10 @@ namespace AcTools.Platform {
         [CanBeNull]
         public static string PreferredProton { get; set; }
 
+        /// <summary>AC’s folder picked in the app (its settings, or when AC wasn’t found); ACTOOLS_AC_ROOT still wins.</summary>
+        [CanBeNull]
+        public static string PreferredAcRoot { get; set; }
+
         private readonly Lazy<string> _steamRoot;
         private readonly Lazy<string[]> _libraries;
         private readonly Lazy<string> _acLibrary;
@@ -52,6 +56,21 @@ namespace AcTools.Platform {
         [CanBeNull]
         public string AcRoot => _acRoot.Value;
 
+        /// <summary>AC’s folder according to Steam, whatever was picked.</summary>
+        [CanBeNull]
+        public string DetectedAcRoot => FindAcRootInSteam();
+
+        /// <summary>Command starting the Steam installation in use: Flatpak and Snap ones have no “steam” of their own.</summary>
+        [NotNull]
+        public string[] SteamCommand {
+            get {
+                var root = (SteamRoot ?? "") + "/";
+                if (root.Contains($"/.var/app/{FlatpakId}/")) return new[] { "flatpak", "run", FlatpakId };
+                if (root.Contains("/snap/steam/")) return new[] { "snap", "run", "steam" };
+                return new[] { "steam" };
+            }
+        }
+
         /// <summary>…/steamapps/compatdata/244210</summary>
         [CanBeNull]
         public string CompatDataPath => _compatData.Value;
@@ -71,7 +90,8 @@ namespace AcTools.Platform {
                     }
                     return Path.Combine(user, "Documents");
                 }
-                return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                return string.IsNullOrEmpty(documents) ? Path.Combine(Home, "Documents") : documents; // empty if it doesn’t exist
             }
         }
 
@@ -114,45 +134,78 @@ namespace AcTools.Platform {
             }
         }
 
+        private const string FlatpakId = "com.valvesoftware.Steam";
+        private static readonly string Manifest = Path.Combine("steamapps", $"appmanifest_{AppId}.acf");
+
+        /// <summary>All Steam installations of this user: there might be several, such as leftovers of one replaced by Flatpak’s.</summary>
+        private static string[] FindSteamRoots() {
+            return new[] {
+                Path.Combine(Home, ".local", "share", "Steam"),
+                Path.Combine(Home, ".steam", "steam"),
+                Path.Combine(Home, ".steam", "root"),
+                Path.Combine(Home, ".var", "app", FlatpakId, ".local", "share", "Steam"),
+                Path.Combine(Home, "snap", "steam", "common", ".local", "share", "Steam"),
+            }.Where(x => Directory.Exists(Path.Combine(x, "steamapps"))).Select(Resolve).Distinct().ToArray();
+        }
+
         private static string FindSteamRoot() {
             var overridden = Env("ACTOOLS_STEAM_ROOT");
             if (overridden != null) return overridden;
 
-            var candidates = new[] {
-                Path.Combine(Home, ".local", "share", "Steam"),
-                Path.Combine(Home, ".steam", "steam"),
-                Path.Combine(Home, ".steam", "root"),
-                Path.Combine(Home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
-            };
-            return candidates.Where(x => Directory.Exists(Path.Combine(x, "steamapps"))).Select(Resolve).FirstOrDefault();
+            // The one with the picked AC folder, then one with AC installed, then any.
+            var roots = FindSteamRoots();
+            var picked = LibraryOf(PickedAcRoot);
+            return (picked == null ? null : roots.FirstOrDefault(x => LibrariesOf(x).Contains(picked)))
+                    ?? roots.FirstOrDefault(x => LibrariesOf(x).Any(y => File.Exists(Path.Combine(y, Manifest))))
+                    ?? roots.FirstOrDefault();
         }
 
-        private string[] FindLibraries() {
+        private static string[] LibrariesOf([CanBeNull] string steamRoot) {
             var result = new List<string>();
-            if (SteamRoot != null) {
-                result.Add(SteamRoot);
-                var vdf = Path.Combine(SteamRoot, "steamapps", "libraryfolders.vdf");
-                if (File.Exists(vdf)) {
-                    foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"(.+?)\"")) {
-                        result.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+            if (steamRoot != null) {
+                result.Add(steamRoot);
+                try {
+                    var vdf = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
+                    if (File.Exists(vdf)) {
+                        foreach (Match m in Regex.Matches(File.ReadAllText(vdf), "\"path\"\\s+\"(.+?)\"")) {
+                            result.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+                        }
                     }
+                } catch (Exception e) {
+                    AcToolsLogging.Write(e);
                 }
             }
             return result.Where(Directory.Exists).Select(Resolve).Distinct().ToArray();
         }
 
+        private string[] FindLibraries() => LibrariesOf(SteamRoot);
+
+        [CanBeNull]
+        private static string PickedAcRoot => PreferredAcRoot != null && Directory.Exists(PreferredAcRoot) ? PreferredAcRoot : null;
+
+        /// <summary>Steam library an AC folder is in (…/steamapps/common/assettocorsa), or null if it’s outside of Steam.</summary>
+        [CanBeNull]
+        private static string LibraryOf([CanBeNull] string acRoot) {
+            if (acRoot == null) return null;
+            var common = Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(acRoot)));
+            return common?.Name == "common" && common.Parent?.Name == "steamapps" && common.Parent.Parent != null
+                    ? Resolve(common.Parent.Parent.FullName) : null;
+        }
+
         private string FindAcLibrary() {
-            return SteamLibraries.FirstOrDefault(x => File.Exists(Path.Combine(x, "steamapps", $"appmanifest_{AppId}.acf")));
+            return SteamLibraries.FirstOrDefault(x => File.Exists(Path.Combine(x, Manifest)));
         }
 
         private string FindAcRoot() {
-            var overridden = Env("ACTOOLS_AC_ROOT");
-            if (overridden != null) return overridden;
+            return Env("ACTOOLS_AC_ROOT") ?? PickedAcRoot ?? FindAcRootInSteam();
+        }
+
+        private string FindAcRootInSteam() {
             if (_acLibrary.Value == null) return null;
 
             var installDir = "assettocorsa";
             try {
-                var manifest = File.ReadAllText(Path.Combine(_acLibrary.Value, "steamapps", $"appmanifest_{AppId}.acf"));
+                var manifest = File.ReadAllText(Path.Combine(_acLibrary.Value, Manifest));
                 var m = Regex.Match(manifest, "\"installdir\"\\s+\"(.+?)\"");
                 if (m.Success) installDir = m.Groups[1].Value;
             } catch (Exception e) {
@@ -168,7 +221,7 @@ namespace AcTools.Platform {
             if (overridden != null) return overridden;
 
             // Steam keeps the prefix in the library the game is installed into, but check the others too.
-            var libraries = new[] { _acLibrary.Value }.Concat(SteamLibraries).Where(x => x != null);
+            var libraries = new[] { LibraryOf(AcRoot), _acLibrary.Value }.Concat(SteamLibraries).Where(x => x != null);
             return libraries.Select(x => Path.Combine(x, "steamapps", "compatdata", AppId)).FirstOrDefault(Directory.Exists);
         }
 
@@ -243,6 +296,43 @@ namespace AcTools.Platform {
             return Lookup(AppId) ?? Lookup("0");
         }
 
+        /// <summary>
+        /// Steam’s settings call Valve’s builds “proton_experimental”, “proton_9” or “proton_63”, while their folders are
+        /// “Proton - Experimental”, “Proton 9.0 (Beta)” and “Proton 6.3” (and nothing in them has the other name).
+        /// </summary>
+        private static bool IsValveTool([NotNull] string toolName, [NotNull] string folderName) {
+            var tool = Regex.Match(toolName, @"^proton[_-]([a-z]+|\d+)(?:_beta)?$", RegexOptions.IgnoreCase);
+            if (!tool.Success) return false;
+
+            var id = tool.Groups[1].Value;
+            var version = Regex.Match(folderName, @"^Proton (\d+)\.(\d+)\b", RegexOptions.IgnoreCase);
+            if (version.Success) {
+                return id == version.Groups[1].Value + version.Groups[2].Value || version.Groups[2].Value == "0" && id == version.Groups[1].Value;
+            }
+
+            var named = Regex.Match(folderName, @"^Proton (?:- )?([a-z]+)$", RegexOptions.IgnoreCase);
+            return named.Success && string.Equals(id, named.Groups[1].Value, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The build AC’s prefix was last used with: Proton writes paths to its own files into config_info there.</summary>
+        [CanBeNull]
+        private string FindPrefixProton() {
+            try {
+                var info = CompatDataPath == null ? null : Path.Combine(CompatDataPath, "config_info");
+                if (info == null || !File.Exists(info)) return null;
+                return File.ReadLines(info).Select(x => Regex.Match(x, "^(/.+?)/(?:files|dist)/")).Where(x => x.Success)
+                        .Select(x => Path.Combine(x.Groups[1].Value, "proton")).FirstOrDefault(File.Exists);
+            } catch (Exception e) {
+                AcToolsLogging.Write(e);
+                return null;
+            }
+        }
+
+        private static Version ValveVersion(string folderName) {
+            var m = Regex.Match(folderName, @"^Proton (\d+\.\d+)\b", RegexOptions.IgnoreCase);
+            return m.Success && Version.TryParse(m.Groups[1].Value, out var v) ? v : new Version(0, 0);
+        }
+
         private string FindProtonScript() {
             var builds = FindProtonBuilds();
 
@@ -250,19 +340,21 @@ namespace AcTools.Platform {
                 if (spec == null) return null;
                 if (File.Exists(spec)) return spec;
                 if (Directory.Exists(spec) && File.Exists(Path.Combine(spec, "proton"))) return Path.Combine(spec, "proton");
-                return builds.TryGetValue(spec, out var s) ? s : null;
+                return builds.TryGetValue(spec, out var s) ? s : builds.Where(x => IsValveTool(spec, x.Key)).Select(x => x.Value).FirstOrDefault();
             }
 
+            // A prefix set up by one build might not work with another, so without a choice in Steam AC stays with its last one.
             return FromSpec(Env("ACTOOLS_PROTON"))
                     ?? FromSpec(PreferredProton)
                     ?? FromSpec(FindSteamMappedTool())
+                    ?? FindPrefixProton()
                     ?? FromSpec("Proton-GE-git")
-                    ?? builds.Values.FirstOrDefault();
+                    ?? builds.OrderByDescending(x => ValveVersion(x.Key)).Select(x => x.Value).FirstOrDefault();
         }
         #endregion
 
         public override string ToString() {
-            return $"Steam: {SteamRoot ?? "?"}\nAC: {AcRoot ?? "?"}\nPrefix: {PrefixPath ?? "?"}\n"
+            return $"Steam: {SteamRoot ?? "?"}\nStart: {string.Join(" ", SteamCommand)}\nAC: {AcRoot ?? "?"}\nPrefix: {PrefixPath ?? "?"}\n"
                     + $"Documents: {PrefixDocumentsDirectory}\nProton: {ProtonScript ?? "?"} (Steam mapping: {FindSteamMappedTool() ?? "none"})";
         }
     }

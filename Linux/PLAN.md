@@ -75,6 +75,13 @@ Effort marks: **S** = an afternoon, **M** = a few days, **L** = a week or more, 
       showrooms, weather, skins, apps, replays, filters, fonts, driver models) and tells what was added or removed. For when watching
       doesn't work (system watch limit, network drives; checked with the limit used up). 0.7 s with 393 cars and 166 tracks
 - [x] Steam ID found on Linux (from Steam's `config/loginusers.vdf`; CM used the registry)
+- [x] Other setups: Valve's Proton builds chosen in Steam are used (Steam's settings call them `proton_experimental`,
+      `proton_9`…, not by folder name, so the choice was ignored); without a choice, the build the prefix was last used
+      with. Steam from Snap, and Flatpak or Snap next to leftovers of another Steam; both are started with their own command.
+      Checked with `tests/setups.py` (17 fake setups). Driving with Flatpak or Snap Steam still needs somebody who has it
+- [x] AC not found: the app asks for its folder instead of naming a variable, and goes on without a restart. The picked
+      folder is also used for starting AC (only lists used it before), and one that's gone gives way to Steam's
+- [x] Settings changed within 5 s before closing the app were lost: saved on exit now, as on Windows
 
 ### Content errors (CM's SolutionsFactory)
 - [x] "Fix…" next to each problem listed on content pages: CM's own fixes for it (restore a damaged JSON file,

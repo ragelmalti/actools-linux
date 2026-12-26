@@ -41,6 +41,41 @@ namespace AcManager.Tools.Platform {
         public static string GetDiscordClientId() => InternalUtils.GetDiscordClientId();
 
         public static void Initialize([NotNull] string dataDirectory, bool persistent) {
+            InitializeStorage(dataDirectory, persistent);
+            LocateAc();
+            InitializeContent(persistent);
+        }
+
+        /// <summary>
+        /// Looks for AC: the folder picked before if it’s still there, or the one Steam has. False if there is none;
+        /// save one under AcRootDirectory.Key and call this again, before InitializeContent().
+        /// </summary>
+        public static bool LocateAc() {
+            // A saved folder which is gone (AC was moved to another drive) gives way to the one Steam has now.
+            var saved = ValuesStorage.Get<string>(AcRootDirectory.Key);
+            ProtonEnvironment.PreferredAcRoot = saved != null && AcRootDirectory.CheckDirectory(saved, false) ? saved : null;
+            ProtonEnvironment.Reset();
+            return AcRootDirectory.CheckDirectory(ProtonEnvironment.Instance.AcRoot, false);
+        }
+
+        /// <summary>
+        /// AC’s folder for a picked one: the folder itself, or AC inside of a picked Steam library, its “steamapps” or “common”.
+        /// </summary>
+        [CanBeNull]
+        public static string ResolveAcFolder([NotNull] string picked, out string reason) {
+            foreach (var inner in new[] { "", "assettocorsa", "common/assettocorsa", "steamapps/common/assettocorsa" }) {
+                var folder = Path.TrimEndingDirectorySeparator(Path.Combine(picked, inner));
+                if (AcRootDirectory.CheckDirectory(folder, false)) {
+                    reason = null;
+                    return folder;
+                }
+            }
+            AcRootDirectory.CheckDirectory(picked, false, out reason);
+            return null;
+        }
+
+        /// <summary>First part: files, log and settings. Enough to look for AC and ask for its folder.</summary>
+        public static void InitializeStorage([NotNull] string dataDirectory, bool persistent) {
             // Legacy code pages (437 for zip file names, 1251…): built into .NET Framework, a separate provider on .NET.
             System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
             DataDirectory = dataDirectory;
@@ -65,7 +100,10 @@ namespace AcManager.Tools.Platform {
             }
             NonfatalError.Initialize();
             AcManager.Tools.Managers.Presets.PresetsManager.Initialize(FilesStorage.Instance.GetDirectory("Presets")); // CM’s saved presets.
+        }
 
+        /// <summary>Second part, once AC’s folder is known (or known to be missing).</summary>
+        public static void InitializeContent(bool persistent) {
             Acd.Factory = new AcTools.AcdEncryption.AcdFactory(); // Decrypts cars’ data.acd.
             Lazier.SyncAction = ActionExtension.InvokeInMainThreadAsync;
             JsonConvert.DefaultSettings = () => new JsonSerializerSettings {
@@ -95,7 +133,7 @@ namespace AcManager.Tools.Platform {
             // ACTOOLS_AC_ROOT, when set, wins over the saved choice for this run only (handy for testing against a copy
             // of AC): AcRootDirectory saves the folder it starts with, so the saved choice is put back afterwards.
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ACTOOLS_AC_ROOT"))) {
-                AcRootDirectory.Initialize(ValuesStorage.Get<string>(AcRootDirectory.Key) ?? ProtonEnvironment.Instance.AcRoot);
+                AcRootDirectory.Initialize(ProtonEnvironment.Instance.AcRoot);
             } else {
                 var saved = ValuesStorage.Get<string>(AcRootDirectory.Key);
                 AcRootDirectory.Initialize(ProtonEnvironment.Instance.AcRoot);

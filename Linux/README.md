@@ -21,17 +21,20 @@ The command-line test tool:
 `load` runs Content Manager’s own content managers and loads all cars and tracks
 (settings stay in memory; the log goes to `/tmp/actools-cli-$USER/`).
 
-## How Proton is found
+## How Steam, AC and Proton are found
 
-Steam has to be running. These are detected automatically, and each one can be
-set with an environment variable:
+Steam has to be running to drive. These are detected automatically; if the wrong one is found, pick it in the app or set an
+environment variable before starting it (the variable wins):
 
-| What | Detected from | Override |
-|---|---|---|
-| Steam | `~/.local/share/Steam`, `~/.steam/steam`, Flatpak | `ACTOOLS_STEAM_ROOT` |
-| AC folder | `libraryfolders.vdf` + `appmanifest_244210.acf` | `ACTOOLS_AC_ROOT` |
-| Prefix | `steamapps/compatdata/244210` | `ACTOOLS_COMPAT_DATA` |
-| Proton | Steam's compatibility tool setting for AC, then `Proton-GE-git` | `ACTOOLS_PROTON` (name, folder or script) |
+| What | Detected from | In the app | Variable |
+|---|---|---|---|
+| Steam | `~/.local/share/Steam`, `~/.steam`, Flatpak, Snap; the one with AC installed, if there are several | follows the AC folder | `ACTOOLS_STEAM_ROOT` |
+| AC folder | `libraryfolders.vdf` + `appmanifest_244210.acf` | settings → content manager (restart to apply); asked for if AC isn't found | `ACTOOLS_AC_ROOT` |
+| Prefix | `steamapps/compatdata/244210`, next to AC first | follows the AC folder | `ACTOOLS_COMPAT_DATA` |
+| Proton | Steam's compatibility setting for AC (or for all games), then the one the prefix was last used with, then `Proton-GE-git`, then the newest | settings → proton | `ACTOOLS_PROTON` (name, folder or script) |
+
+AC outside of Steam (Heroic, Lutris, a copied folder) needs its folder picked and `ACTOOLS_COMPAT_DATA` set to a folder with a
+`pfx` prefix in it; that and driving with Steam from Flatpak or Snap haven't been tried. `tests/setups.py` checks the detection.
 
 AC's `Documents/Assetto Corsa` folder (race.ini, cfg, replays, results) is read
 from inside the prefix. If `dwrite.dll` (Custom Shaders Patch) is in the AC folder,

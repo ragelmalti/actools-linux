@@ -31,6 +31,7 @@ docs="$compat/pfx/drive_c/users/steamuser/Documents/Assetto Corsa/cfg"; mkdir -p
 printf '[RACE]\r\nMODEL=smoke_car\r\nTRACK=smoke_track\r\n' >"$docs/race.ini"
 export ACTOOLS_AC_ROOT="$ac" ACTOOLS_COMPAT_DATA="$compat"
 
+check "Steam, AC and Proton are found in different setups" env -u ACTOOLS_AC_ROOT -u ACTOOLS_COMPAT_DATA python3 "$linux/tests/setups.py" "${cli[@]}"
 check "info finds the fake AC folder" bash -c '"$@" info | grep -q "AC root check: ok"' _ "${cli[@]}"
 check "CM loads the car and track" bash -c 'out=$("$@" load) && grep -q "Cars: 1 loaded" <<<"$out" && grep -q "Tracks: 1 loaded" <<<"$out"' _ "${cli[@]}"
 mkdir -p "$tmp/src/content/cars"; cp -r "$ac/content/cars/smoke_car" "$tmp/src/content/cars/smoke_car_2"

@@ -162,6 +162,58 @@ namespace AcManager.Avalonia.Views {
             LoadingText.Text = message;
         }
 
+        /// <summary>AC wasn’t found: waits until its folder is picked (and saves it) or “Look again” is pressed.</summary>
+        public async System.Threading.Tasks.Task AskForAcFolderAsync() {
+            const string message = "Assetto Corsa wasn’t found in your Steam libraries. If it’s installed somewhere else, choose its folder (the one with acs.exe in it).";
+            var done = new System.Threading.Tasks.TaskCompletionSource<bool>();
+
+            void Use(string picked) {
+                var folder = AcManager.Tools.Platform.LinuxBootstrap.ResolveAcFolder(picked, out var reason);
+                if (folder == null) {
+                    SetLoading($"“{picked}” isn’t an Assetto Corsa folder: {reason}");
+                    return;
+                }
+                FirstFloor.ModernUI.Helpers.ValuesStorage.Set(AcManager.Tools.Managers.AcRootDirectory.Key, folder);
+                done.TrySetResult(true);
+            }
+
+            async void OnChoose(object s, global::Avalonia.Interactivity.RoutedEventArgs e) {
+                var picked = await StorageProvider.OpenFolderPickerAsync(new global::Avalonia.Platform.Storage.FolderPickerOpenOptions { Title = "Assetto Corsa folder" });
+                var path = picked.Count == 0 ? null : global::Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(picked[0]);
+                if (path != null) Use(path);
+            }
+
+            void OnRetry(object s, global::Avalonia.Interactivity.RoutedEventArgs e) => done.TrySetResult(false);
+
+            SetLoading(message);
+            LoadingProgress.IsVisible = false;
+            AcFolderButtons.IsVisible = true;
+            AcFolderChoose.Click += OnChoose;
+            AcFolderRetry.Click += OnRetry;
+            try {
+                // ACTOOLS_AC_FOLDER_TEST=<image>|<folder>|<folder>…: saves how this looks, then “picks” the folders one by one.
+                var test = Environment.GetEnvironmentVariable("ACTOOLS_AC_FOLDER_TEST")?.Split('|');
+                if (test != null) {
+                    await System.Threading.Tasks.Task.Delay(1000);
+                    using (var bitmap = new global::Avalonia.Media.Imaging.RenderTargetBitmap(new global::Avalonia.PixelSize((int)Bounds.Width, (int)Bounds.Height))) {
+                        bitmap.Render(this);
+                        bitmap.Save(test[0]);
+                    }
+                    foreach (var folder in test.Skip(1)) {
+                        Use(folder);
+                        Console.WriteLine($"[ac folder] {folder}: {(done.Task.IsCompleted ? "accepted" : LoadingText.Text)}");
+                        if (done.Task.IsCompleted) break;
+                    }
+                }
+                await done.Task;
+            } finally {
+                AcFolderChoose.Click -= OnChoose;
+                AcFolderRetry.Click -= OnRetry;
+                AcFolderButtons.IsVisible = false;
+                LoadingProgress.IsVisible = true;
+            }
+        }
+
         /// <summary>Content is loaded: create the pages and show them.</summary>
         public void ShowContent() {
             _quickDrive = new QuickDriveViewModel();
@@ -766,6 +818,7 @@ namespace AcManager.Avalonia.Views {
             bitmap.Render(target);
             bitmap.Save(path);
             if (originalMode.HasValue) _quickDrive.Mode = originalMode.Value;
+            if (Environment.GetEnvironmentVariable("ACTOOLS_SCREENSHOT_CLOSE") == "1") Close(); // closes the window as a user would
         }
 
         /// <summary>Switches to Quick Drive with the given car (and skin) or track layout selected.</summary>
