@@ -139,8 +139,9 @@ Effort marks: **S** = an afternoon, **M** = a few days, **L** = a week or more, 
 ### Command-line tool (`Linux/AcTools.Cli`)
 - [x] `cars`, `drive <car> <track>`, `load [--verbose]` (content load test, video settings and
       layout storage checks), `image <file> [width]` (decode test)
-- [x] `scan <source>` (what CM would install, nothing installed), `install <source>` (use with
-      `ACTOOLS_AC_ROOT` pointing at a test copy of AC), `pack <car> <file.zip>` (CM's packer)
+- [x] `scan <sources…>` (what CM would install, nothing installed), `install <sources…>` (archives, mod folders or a
+      folder of archives; everything is scanned first, then installed one by one; skips what's in AC unless `--update`,
+      takes the newest of several versions, apps with scripts only with `--with-scripts`), `pack <car> <file.zip>` (CM's packer)
 
 ### Avalonia app (`Linux/AcManager.Avalonia`)
 - [x] Main window: drive / content / settings, loading screen, notifications, progress overlay
@@ -185,6 +186,8 @@ Effort marks: **S** = an afternoon, **M** = a few days, **L** = a week or more, 
         and lists what it found (new or update, with CM's update options: update over existing files, clean
         install…); nothing is installed until Install is pressed; archive passwords; zip/rar/tar through
         SharpCompress, 7z (solid) through the system's `7z`/`7zz`/`7za` in place of CM's 7-Zip plugin
+  - [x] Many archives at once (`InstallationQueue`): two are scanned at a time and one is unpacked at a time (180
+        archives started 180 7-Zips and ran the PC out of memory before); "Install all" button
 - [x] **Settings**
   - [x] Controls (CM's ControlsSettings): input method, detected controllers, wheel and pedal axes with live
         values (steering degrees, filter, speed sensitivity, invert), gear/car/view buttons with wheel and
@@ -201,7 +204,7 @@ Effort marks: **S** = an afternoon, **M** = a few days, **L** = a week or more, 
 - [x] Debug switches: `ACTOOLS_SCREENSHOT`, `ACTOOLS_SCREENSHOT_PAGE` (cars, tracks, skins, showrooms, weather,
       settings-cm/appearance/proton/controls/video/audio/gameplay/ingame/cameras/csp/csp-config (`ACTOOLS_CSP_PAGE=<file.ini>`), race, mode-<name>, race-running, race-result, install, replays, laptimes, screenshots, online, updates, apps (`ACTOOLS_SCREENSHOT_SUBPAGE=lua`), genericmods (`ACTOOLS_GENERICMOD_TEST=<mod>` toggles a mod, test AC folder only), driverfonts (`ACTOOLS_SCREENSHOT_SUBPAGE=fonts`, `ACTOOLS_USINGS_SCAN=1`), raceresults (`ACTOOLS_SCREENSHOT_SUBPAGE=<n>` picks a result; `XDG_DATA_HOME` gives a test data folder), `ACTOOLS_FILTERBY=<tab>` (opens the Filter by panel), `ACTOOLS_FILTER=<filter>` (filters cars/tracks; not saved), `ACTOOLS_TRACKSKIN_TEST=<skin id>` (toggles a track skin, test AC folder only), `ACTOOLS_EDIT=1` (opens the car or track editor), `ACTOOLS_CAREDIT_TEST=<car id>` / `ACTOOLS_TRACKEDIT_TEST=<track id>` (save a test edit, test AC folder only), `ACTOOLS_PRESET_SAVE_TEST=<name>` (apps page: saves an app preset; use a test data folder), `ACTOOLS_COMMAND_TEST=<command>`, `ACTOOLS_SETTINGS_SEARCH=<text>` (with a settings page; `ACTOOLS_SETTINGS_SEARCH_GO=1` jumps to the first match), settings-appearance (`ACTOOLS_THEME`, `ACTOOLS_ACCENT`, `ACTOOLS_SCALE`, `ACTOOLS_BACKGROUND`: a look for that run, not saved), settings-about), `ACTOOLS_SORT=<mode>` (sorts lists without saving), `ACTOOLS_FIX_TEST=<n>` (lists the fixes for the
   first problem shown; with `ACTOOLS_AC_ROOT` set, runs fix n),
-      `ACTOOLS_SCREENSHOT_SCROLL=end`, `ACTOOLS_SCREENSHOT_DELAY` (ms), `ACTOOLS_INSTALL_TEST` (source scanned on
+      `ACTOOLS_SCREENSHOT_SCROLL=end`, `ACTOOLS_SCREENSHOT_DELAY` (ms), `ACTOOLS_INSTALL_TEST` (sources, one per line, scanned on
       the install page, never confirmed), `ACTOOLS_SELECT_ALL=1` (selects the whole list; with `ACTOOLS_AC_ROOT`
       set, `ACTOOLS_BATCH_TEST=<action class>` applies that batch action),
       `ACTOOLS_RACE_INI_DUMP`, `ACTOOLS_RACE_RESULT` (a race_out.json for the race-result page),

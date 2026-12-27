@@ -24,6 +24,10 @@ namespace AcManager.Avalonia.ViewModels {
         public static readonly IValueConverter IsNotFinished = new FuncValueConverter<ContentInstallationEntryState, bool>(
                 x => x != ContentInstallationEntryState.Finished);
 
+        /// <summary>Some mods have “v” in their version already.</summary>
+        public static readonly IValueConverter VersionText = new FuncValueConverter<string, string>(
+                x => string.IsNullOrWhiteSpace(x) ? "" : $"· v{x.Trim().TrimStart('v', 'V')}");
+
         /// <summary>Adds sources (archives or folders); each is scanned and waits for confirmation.</summary>
         public static void Add(IEnumerable<string> sources) {
             foreach (var source in sources.Where(x => !string.IsNullOrWhiteSpace(x))) {

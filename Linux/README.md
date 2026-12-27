@@ -115,7 +115,19 @@ onto the window. CM's own
 installer scans them and shows what it found; nothing is copied until you press Install. 7z archives use the
 system's 7-Zip (`7zip` package), as Windows CM does with its 7-Zip plugin. To try installs safely, point
 `ACTOOLS_AC_ROOT` at a test folder with `content/cars`, `apps` and an empty `acs.exe` (it applies to that
-run only).
+run only). Many archives can be added at once: two are scanned at a time and they're unpacked one by one, so
+memory use stays the same; "Install all" confirms everything found.
+
+The same from a terminal, for a whole folder of archives (or any list of archives and mod folders):
+
+```bash
+./Content_Manager-x86_64.AppImage --cli scan ~/Downloads/mods      # shows what would be installed
+./Content_Manager-x86_64.AppImage --cli install ~/Downloads/mods   # installs it
+```
+
+What's already in AC is skipped (`--update` installs over it, unless it's older), of several versions of the same
+car or track only the newest is taken, and apps with scripts or programs need `--with-scripts`. Ctrl+C stops after the
+current archive. Archives with a password have to be installed in the app.
 
 The cars and tracks lists have a "Filter by" panel: brands, categories, countries, DLCs, favourites and ratings,
 and tags.

@@ -37,6 +37,24 @@ check "CM loads the car and track" bash -c 'out=$("$@" load) && grep -q "Cars: 1
 mkdir -p "$tmp/src/content/cars"; cp -r "$ac/content/cars/smoke_car" "$tmp/src/content/cars/smoke_car_2"
 check "installer finds a car in a folder" bash -c '"$@" scan "$0" | grep -q "smoke_car_2"' "$tmp/src" "${cli[@]}"
 check "installing it adds the car" bash -c 'src=$0 target=$1; shift; "$@" install "$src" >/dev/null && test -f "$target/content/cars/smoke_car_2/ui/ui_car.json"' "$tmp/src" "$ac" "${cli[@]}"
+# A folder of archives: the newer of two versions wins, the skin finds the car of the same batch, what's in AC stays.
+if command -v 7z >/dev/null; then
+  bulk="$tmp/bulk"; mkdir -p "$bulk/mods" "$bulk/skin/content/cars/bulk_car/skins/blue"
+  for v in 2 10; do
+    mkdir -p "$bulk/v$v/content/cars"; cp -r "$ac/content/cars/smoke_car" "$bulk/v$v/content/cars/bulk_car"
+    echo "{\"name\":\"Bulk Car\",\"version\":\"1.$v\"}" >"$bulk/v$v/content/cars/bulk_car/ui/ui_car.json"
+    (cd "$bulk/v$v" && 7z a -bd -y "$bulk/mods/car_v$v.7z" . >/dev/null)
+  done
+  echo '{"skinname":"Blue"}' >"$bulk/skin/content/cars/bulk_car/skins/blue/ui_skin.json"; echo x >"$bulk/skin/content/cars/bulk_car/skins/blue/body.dds"
+  (cd "$bulk/skin" && 7z a -bd -y "$bulk/mods/a_skin.7z" . >/dev/null)
+  mkdir -p "$bulk/driver/content/driver"; echo model >"$bulk/driver/content/driver/bulk_driver.kn5"
+  (cd "$bulk/driver" && 7z a -bd -y "$bulk/mods/driver.7z" . >/dev/null)
+  (cd "$tmp/src" && 7z a -bd -y "$bulk/mods/already.zip" . >/dev/null); echo mine >"$ac/content/cars/smoke_car_2/mine.txt"
+  check "installing a folder of archives" bash -c 'mods=$0 ac=$1; shift; out=$("$@" install "$mods"); echo "$out"
+    grep -q "already in AC" <<<"$out" && grep -q "1.10" "$ac/content/cars/bulk_car/ui/ui_car.json" && test -f "$ac/content/cars/bulk_car/skins/blue/body.dds" && test -f "$ac/content/driver/bulk_driver.kn5"' "$bulk/mods" "$ac" "${cli[@]}"
+else
+  echo "skip  installing a folder of archives (no 7z)"
+fi
 check "CM notices a car added while running" bash -c 'ac=$0; (sleep 3; cp -r "$ac/content/cars/smoke_car" "$ac/content/cars/Smoke_Car_3") & "$@" watch Smoke_Car_3 12 | grep -q "Appeared: “Smoke Car"; r=$?; rm -rf "$ac/content/cars/Smoke_Car_3"; exit $r' "$ac" "${cli[@]}"
 check "CM notices a changed ui_car.json" bash -c 'ACTOOLS_WATCH_SYNTHETIC=1 "$@" watch smoke_car 5 | grep -q "DisplayName: “Synthetic"' _ "${cli[@]}"
 

@@ -659,7 +659,16 @@ namespace AcManager.Tools.ContentInstallation {
                         }
                     }
 
+#if LINUX
+                    // Many archives at once would run out of memory: they take turns.
+                    using var queue = new Platform.InstallationQueue();
+                    void OnQueued() => progress.Report(AsyncProgressEntry.FromStringIndetermitate("Waiting for other archives…"));
+#endif
+
                     try {
+#if LINUX
+                        await queue.WaitToScanAsync(OnQueued, cancellation.Token);
+#endif
                         progress.Report(AsyncProgressEntry.FromStringIndetermitate("Searching for content…"));
                         _taskbar?.Set(TaskbarState.Indeterminate, 0d);
 
@@ -686,8 +695,14 @@ namespace AcManager.Tools.ContentInstallation {
                             while (installator.IsPasswordRequired) {
                                 _taskbar?.Set(TaskbarState.Paused, 0d);
 
+#if LINUX
+                                queue.Release();
+#endif
                                 var password = await WaitForPassword();
                                 if (CheckCancellation()) return false;
+#if LINUX
+                                await queue.WaitToScanAsync(OnQueued, cancellation.Token);
+#endif
 
                                 bool[] setProgress = { true };
                                 try {
@@ -753,8 +768,14 @@ namespace AcManager.Tools.ContentInstallation {
                             if (CheckCancellation()) return false;
 
                             _taskbar?.Set(TaskbarState.Paused, 0d);
+#if LINUX
+                            queue.Release();
+#endif
                             await WaitForConfirmation();
                             if (CheckCancellation()) return false;
+#if LINUX
+                            await queue.WaitToInstallAsync(OnQueued, cancellation.Token);
+#endif
 
                             _taskbar?.Set(TaskbarState.Indeterminate, 0d);
                             using (var toInstall = DisposableList.Create(await Entries.Where(x => x.Active)

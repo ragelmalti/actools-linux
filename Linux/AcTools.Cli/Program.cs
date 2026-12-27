@@ -19,8 +19,10 @@ namespace AcToolsCli {
   update-data                  Download Content Manager’s data pack into a temporary data folder (network test)
   controllers [seconds]        List game controllers and show their axes and buttons (CM’s own device code)
   controls                     Load AC’s controls.ini with CM’s ControlsSettings and show which devices and inputs match
-  scan <archive or folder>     Show what Content Manager would install from a source (nothing is installed)
-  install <archive or folder>  Install everything found in a source into the AC folder (set ACTOOLS_AC_ROOT to test safely)
+  scan <archives or folders…>  Show what Content Manager would install (nothing is installed)
+  install <archives or folders…>  Install everything new found in them, one by one; a folder of archives works too
+        [--update] [--with-scripts]  (--update: also newer or same versions of what’s in AC; --with-scripts: also
+        apps, with their scripts and programs; set ACTOOLS_AC_ROOT to test safely)
   pack <car id> <file.zip>     Pack a car the way CM's “Pack” batch action does (only reads the car)
   watch <car id> [seconds]     Print what CM notices when a car’s files change on disk
   car <clone|rename|delete> <id> [new id]   CM’s clone, change ID and trash (needs ACTOOLS_AC_ROOT)
@@ -134,33 +136,8 @@ namespace AcToolsCli {
                 }
 
                 case "scan":
-                case "install": {
-                    if (args.Length < 2) return Fail($"Usage: {args[0]} <archive or folder>");
-                    var doInstall = args[0] == "install";
-                    var dataDirectory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"actools-cli-{Environment.UserName}");
-                    AcManager.Tools.Platform.LinuxBootstrap.Initialize(dataDirectory, false);
-                    await AcManager.Tools.Managers.CarsManager.Instance.EnsureLoadedAsync();
-                    await AcManager.Tools.Managers.TracksManager.Instance.EnsureLoadedAsync();
-                    var manager = AcManager.Tools.ContentInstallation.ContentInstallationManager.Instance;
-                    var run = manager.InstallAsync(System.IO.Path.GetFullPath(args[1]), AcManager.Tools.ContentInstallation.AddInstallMode.ForceNewTask,
-                            AcManager.Tools.ContentInstallation.ContentInstallationParams.DefaultWithoutExecutables);
-                    var entry = manager.DownloadList.Last();
-                    for (var i = 0; i < 600 && !entry.WaitingForConfirmation && !run.IsCompleted; i++) await Task.Delay(100);
-                    Console.WriteLine($"State: {entry.State}{(entry.FailedMessage != null ? ", " + entry.FailedMessage : "")}");
-                    foreach (var found in entry.Entries ?? new AcManager.Tools.ContentInstallation.Entries.ContentEntryBase[0]) {
-                        Console.WriteLine($"  {found.GenericModTypeName}: {found.DisplayName} (id {found.DisplayId}, {(found.IsNew ? "new" : "update")}, path {found.DisplayPath})");
-                    }
-                    if (!doInstall || !entry.WaitingForConfirmation) {
-                        entry.CancelCommand.Execute();
-                        return 0;
-                    }
-
-                    Console.WriteLine($"Installing into {AcManager.Tools.Managers.AcRootDirectory.Instance.Value}…");
-                    entry.ConfirmCommand.Execute();
-                    var installed = await run;
-                    Console.WriteLine($"Result: {(installed ? "installed" : "not installed")}{(entry.FailedMessage != null ? ", " + entry.FailedMessage : "")}");
-                    return installed ? 0 : 1;
-                }
+                case "install":
+                    return BulkInstall.Run(args.Skip(1).ToList(), args[0] == "install");
 
                 case "pack": {
                     if (args.Length < 3) return Fail("Usage: pack <car id> <file.zip>");

@@ -144,7 +144,9 @@ namespace AcTools.Utils {
 
 #if LINUX
             try {
-                return Path.GetRelativePath(directory, filename);
+                // Same path: “.” here, but empty on Windows, and installing single files (driver models, filters) needs that.
+                var relative = Path.GetRelativePath(directory, filename);
+                return relative == "." ? string.Empty : relative;
             } catch {
                 return filename;
             }

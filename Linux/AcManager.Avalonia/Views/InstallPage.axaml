@@ -14,6 +14,8 @@
         <Button Content="Add folder…" Click="OnAddFolder" />
         <Button Content="Add link…" Click="OnAddLink"
                 ToolTip.Tip="Download and install from a link: direct downloads, Google Drive, Mega, Dropbox, OneDrive, Yandex Disk and other sites CM knows" />
+        <Button Content="Install all" Command="{Binding Manager.InstallAllCommand}"
+                ToolTip.Tip="Install everything found so far, one archive after another" />
         <Button Content="Remove finished" Command="{Binding Manager.RemoveCompletedCommand}" />
       </StackPanel>
     </StackPanel>
@@ -70,7 +72,7 @@
                                 <Run Text="{Binding GenericModTypeName}" />
                                 <Run Text="·" />
                                 <Run Text="{Binding DisplayId}" />
-                                <Run Text="{Binding Version, StringFormat='· v{0}', TargetNullValue=''}" />
+                                <Run Text="{Binding Version, Converter={x:Static vm:InstallViewModel.VersionText}, TargetNullValue=''}" />
                               </TextBlock>
                             </StackPanel>
                           </CheckBox>

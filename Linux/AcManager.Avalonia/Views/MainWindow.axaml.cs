@@ -799,9 +799,9 @@ namespace AcManager.Avalonia.Views {
                 await RefreshContentAsync();
             }
 
-            // Install page check: scans the given source and stops at “choose what to install” (never confirms).
+            // Install page check: scans the given sources (one per line) and stops at “choose what to install” (never confirms).
             var installTest = Environment.GetEnvironmentVariable("ACTOOLS_INSTALL_TEST");
-            if (page == "install" && !string.IsNullOrEmpty(installTest)) InstallViewModel.Add(new[] { installTest });
+            if (page == "install" && !string.IsNullOrEmpty(installTest)) InstallViewModel.Add(installTest.Split('\n'));
 
             await System.Threading.Tasks.Task.Delay(int.TryParse(Environment.GetEnvironmentVariable("ACTOOLS_SCREENSHOT_DELAY"), out var delay) ? delay : 3000);
             if (Environment.GetEnvironmentVariable("ACTOOLS_A11Y_DUMP") == "1") Controls.AccessibleNames.Dump(this);
